@@ -20,7 +20,7 @@ const MACHINE_PROFILES = {
         cfTunnelDirect: false   // Cloudflare Tunnel 边缘直连
     },
     'home-macmini': {
-        dnsOverride: false,
+        dnsOverride: true,      // 脚本内置 fake-ip DNS：国外解析走自建节点，保留 Apple Music 与 Tailscale 修复
         appleDnsFix: true,
         tailnetDns: true,
         cfTunnelDirect: true
