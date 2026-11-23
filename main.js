@@ -14,7 +14,7 @@ const MACHINE = 'home-imac';
 
 const MACHINE_PROFILES = {
     'home-imac': {
-        dnsOverride: false,     // 使用订阅自带 DNS，保留 Apple Music 与 Tailscale 修复
+        dnsOverride: true,      // 脚本内置 fake-ip DNS：国外解析走自建节点，保留 Apple Music 与 Tailscale 修复
         appleDnsFix: true,      // Apple Music CNAME 链修复（切 fake-ip）
         tailnetDns: true,       // Tailscale MagicDNS 定向分流
         cfTunnelDirect: false   // Cloudflare Tunnel 边缘直连
@@ -26,7 +26,7 @@ const MACHINE_PROFILES = {
         cfTunnelDirect: true
     },
     'windows': {
-        dnsOverride: false,     // 使用订阅自带 DNS，保留 Tailscale 定向解析
+        dnsOverride: true,      // 脚本内置 fake-ip DNS：国外解析走自建节点，保留 Tailscale 定向解析
         appleDnsFix: false,
         tailnetDns: true,
         cfTunnelDirect: false
@@ -332,8 +332,8 @@ const dnsConfig = {
     ],
     // 默认 DNS：bootstrap，仅用纯 IP，解析 nameserver 里的域名形式服务器
     'default-nameserver': CN_DNS,
-    // 主 nameserver：国内 DNS，精简到 2 个
-    nameserver: CN_DNS,
+    // 主 nameserver：默认走国外 DoH（经自建节点）；国内域名由 nameserver-policy 分流到 CN_DNS
+    nameserver: FOREIGN_DNS,
     // respect-rules 开启时，mihomo 要求代理服务器域名解析器不能为空
     'proxy-server-nameserver': CN_DNS,
     // 国外域名走国外明文 DNS（经代理隧道转发，防污染且不被握手拦截）
