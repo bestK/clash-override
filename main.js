@@ -667,6 +667,7 @@ function buildRules() {
         'DOMAIN-SUFFIX,1661c.com,DIRECT',
         'DOMAIN-SUFFIX,166b9.com,DIRECT',
         'DOMAIN-SUFFIX,166c2.com,DIRECT',
+        'DOMAIN-SUFFIX,166d3.com,DIRECT',
         'DOMAIN-SUFFIX,166m1.com,DIRECT',
         'DOMAIN-SUFFIX,166p7.com,DIRECT',
         'DOMAIN-SUFFIX,166s5.com,DIRECT',
