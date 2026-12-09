@@ -657,7 +657,8 @@ function buildRules() {
         'DOMAIN-SUFFIX,linux.do,🚀 节点选择',
         'DOMAIN-SUFFIX,speedtest.net,🎯 全球直连',
         'DOMAIN-SUFFIX,nguaduot.cn,🎯 全球直连',
-        // 166.tt 及导航轮询跳转域 / mm555 盘口域直连
+        // 166.tt 及导航轮询跳转域 / mm555 盘口域 / pc2868 开奖源直连
+        'DOMAIN-SUFFIX,pc2868.com,DIRECT',
         'DOMAIN-SUFFIX,166.tt,DIRECT',
         'DOMAIN-SUFFIX,mm555.co,DIRECT',
         'DOMAIN-SUFFIX,cc555.co,DIRECT',
