@@ -657,6 +657,21 @@ function buildRules() {
         'DOMAIN-SUFFIX,linux.do,🚀 节点选择',
         'DOMAIN-SUFFIX,speedtest.net,🎯 全球直连',
         'DOMAIN-SUFFIX,nguaduot.cn,🎯 全球直连',
+        // 166.tt 及导航轮询跳转域 / mm555 盘口域直连
+        'DOMAIN-SUFFIX,166.tt,DIRECT',
+        'DOMAIN-SUFFIX,mm555.co,DIRECT',
+        'DOMAIN-SUFFIX,cc555.co,DIRECT',
+        'DOMAIN-SUFFIX,166i8.com,DIRECT',
+        'DOMAIN-KEYWORD,166dh,DIRECT',
+        'DOMAIN-SUFFIX,1661c.com,DIRECT',
+        'DOMAIN-SUFFIX,166b9.com,DIRECT',
+        'DOMAIN-SUFFIX,166c2.com,DIRECT',
+        'DOMAIN-SUFFIX,166m1.com,DIRECT',
+        'DOMAIN-SUFFIX,166p7.com,DIRECT',
+        'DOMAIN-SUFFIX,166s5.com,DIRECT',
+        'DOMAIN-SUFFIX,166yaa.com,DIRECT',
+        'DOMAIN-SUFFIX,166ybb.com,DIRECT',
+        'DOMAIN-SUFFIX,166ycc.com,DIRECT',
         // ===== 远程软件统一分组（进程识别，Windows .exe / macOS 进程名） =====
         // 网易 UU远程（macOS 进程 + Windows .exe）
         'PROCESS-NAME,UURemote,🖥️ 远程直连',
