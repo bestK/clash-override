@@ -336,6 +336,8 @@ const dnsConfig = {
     nameserver: FOREIGN_DNS,
     // respect-rules 开启时，mihomo 要求代理服务器域名解析器不能为空
     'proxy-server-nameserver': CN_DNS,
+    // 命中 DIRECT 规则的域名统一走国内 DNS，避免未配置自定义代理节点时直连域名解析失败
+    'direct-nameserver': CN_DNS,
     // 国外域名走国外明文 DNS（经代理隧道转发，防污染且不被握手拦截）
     fallback: FOREIGN_DNS,
     // 分流策略：国内域名直接命中国内 DNS，国外域名命中国外 DNS
