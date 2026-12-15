@@ -499,12 +499,14 @@ function main(config) {
         { name: '🎥 奈飞节点', type: 'select', proxies: nfProxies.length > 0 ? nfProxies : ['DIRECT'] },
         // Bettbox 会优先使用代理组的 url 做节点测速；家宽出口对 Apple 探测地址不稳定，使用通用 204 地址避免误报 Timeout。
         { name: '自定义代理', type: 'select', url: URL_TEST.url, use: [CUSTOM_PROVIDER] },
-        // DNS 专用出口：优先自建节点组；provider 为空(切订阅后未带过来)时自动回退到节点选择
+        // DNS 专用出口：优先自建节点组；provider 为空(切订阅后未带过来)时自动回退到节点选择。
+        // 健康检查必须用 HTTPS 国外地址：空 provider 时「自定义代理」会退化为 COMPATIBLE(直连)，
+        // 用 HTTP 204 探测会被直连蒙混过关，导致 DoH 仍走直连超时。
         {
             name: DNS_EGRESS_GROUP,
             type: 'fallback',
             proxies: ['自定义代理', '🚀 节点选择'],
-            url: URL_TEST.url,
+            url: 'https://www.gstatic.com/generate_204',
             interval: URL_TEST.interval,
             lazy: true
         },
