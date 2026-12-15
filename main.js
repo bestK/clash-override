@@ -294,10 +294,11 @@ const CF_TUNNEL_DIRECT = MACHINE_CONFIG.cfTunnelDirect;
 
 // 国外 DNS 用 Google + Quad9 的 DoH(IP 直连免 bootstrap):
 // 不用 Cloudflare 1.1.1.1 —— 其递归解析出口固定在日本 POP,who.1ms.dog 会报"解析器在日本,IP 在新加坡"
-// #自定义代理 = mihomo DoH 指定代理(adapter)语法:DoH 查询固定走自建节点组(SGW/USW)。
-// 不用「节点选择」—— 其默认选中的 ♻️自动选择 在 select 模式下可能是死节点,DoH 失败后内核
-// 退回明文 53(nameserver=223/119),权威看到国内 ISP 递归出口,who.1ms.dog 报 DNS 泄露
-const FOREIGN_DNS = ['https://8.8.8.8/dns-query#自定义代理', 'https://9.9.9.9/dns-query#自定义代理'];
+// DNS 解析固定优先走自建节点组(SGW/USW)；FlClash 切换订阅后本地 provider 可能为空，
+// 导致「自定义代理」组没有节点，这里用 fallback 组自动回退到「🚀 节点选择」，避免国外解析全部超时。
+// 不用直接把「节点选择」当主出口 —— 其默认选中的 ♻️自动选择 在 select 模式下可能是死节点
+const DNS_EGRESS_GROUP = '🛰️ DNS 出口';
+const FOREIGN_DNS = [`https://8.8.8.8/dns-query#${DNS_EGRESS_GROUP}`, `https://9.9.9.9/dns-query#${DNS_EGRESS_GROUP}`];
 const CN_DNS = ['223.5.5.5', '119.29.29.29'];
 
 const dnsConfig = {
@@ -498,6 +499,15 @@ function main(config) {
         { name: '🎥 奈飞节点', type: 'select', proxies: nfProxies.length > 0 ? nfProxies : ['DIRECT'] },
         // Bettbox 会优先使用代理组的 url 做节点测速；家宽出口对 Apple 探测地址不稳定，使用通用 204 地址避免误报 Timeout。
         { name: '自定义代理', type: 'select', url: URL_TEST.url, use: [CUSTOM_PROVIDER] },
+        // DNS 专用出口：优先自建节点组；provider 为空(切订阅后未带过来)时自动回退到节点选择
+        {
+            name: DNS_EGRESS_GROUP,
+            type: 'fallback',
+            proxies: ['自定义代理', '🚀 节点选择'],
+            url: URL_TEST.url,
+            interval: URL_TEST.interval,
+            lazy: true
+        },
         ...regionGroups
     ];
 
