@@ -22,7 +22,8 @@ const MACHINE = 'home-imac'; // 改这里：home-imac / home-macmini / windows
 - `appleDnsFix`（两台 Mac）：修复 Apple Music 的 CNAME 链在 fake-ip 下解析失败的问题。
 - `tailnetDns`（三台机器）：将 `TAILNET_DOMAIN`（当前为 `kk.example.com`）交给 Tailscale DNS，并排除 Fake-IP；Windows 显式绑定 `Tailscale` 接口，普通域名的上游保持不变。
 - SSH 默认端口：TCP 22 高优先级直连，避免订阅节点无法转发 SSH；非 22 端口仍按原有规则分流。
-- `cfTunnelDirect`（仅 home-macmini）：把 cloudflared 连接的 CF 边缘 `198.41.192.0/24`、`198.41.200.0/24` 以及 `argotunnel.com` / `cftunnel.com` 放在规则最前面直连，并在 sniffer 里跳过这两个域名。机场节点故障时，Cloudflare Tunnel 不会再跟着掉线。
+- `cfTunnelDirect`（仅 home-macmini）：把 cloudflared 连接的 CF 边缘 `198.41.192.0/24`、`198.41.200.0/24` 以及 `argotunnel.com` / `cftunnel.com` 放在规则最前面直连，在 `fake-ip-filter` 与 `nameserver-policy` 中排除调度域名避免返回 Fake-IP，在 `tun.route-exclude-address` 中排除边缘网段直出物理网卡，并在 sniffer 里跳过这两个域名。机场节点或 FlClash TUN 重载时，Cloudflare Tunnel 不会再跟着掉线。
+- `home-macmini` 上 `♻️ 自动选择` 默认开启 `url-test`（`lazy: true`），`自定义代理` 附带 `♻️ 自动选择` 作为回退项，同时包含 `PC28_DIRECT_ROOT_DOMAINS` 的规则与 DNS 直连过滤。
 
 ## 部署
 

@@ -17,19 +17,25 @@ const MACHINE_PROFILES = {
         dnsOverride: true,      // 脚本内置 fake-ip DNS：国外解析走自建节点，保留 Apple Music 与 Tailscale 修复
         appleDnsFix: true,      // Apple Music CNAME 链修复（切 fake-ip）
         tailnetDns: true,       // Tailscale MagicDNS 定向分流
-        cfTunnelDirect: false   // Cloudflare Tunnel 边缘直连
+        cfTunnelDirect: false,  // Cloudflare Tunnel 边缘直连
+        autoSelectUrlTest: false,
+        customProxyFallback: false
     },
     'home-macmini': {
         dnsOverride: true,      // 脚本内置 fake-ip DNS：国外解析走自建节点，保留 Apple Music 与 Tailscale 修复
         appleDnsFix: true,
         tailnetDns: true,
-        cfTunnelDirect: true
+        cfTunnelDirect: true,
+        autoSelectUrlTest: true,
+        customProxyFallback: true
     },
     'windows': {
         dnsOverride: true,      // 脚本内置 fake-ip DNS：国外解析走自建节点，保留 Tailscale 定向解析
         appleDnsFix: false,
         tailnetDns: true,
-        cfTunnelDirect: false
+        cfTunnelDirect: false,
+        autoSelectUrlTest: false,
+        customProxyFallback: false
     }
 };
 
@@ -288,9 +294,12 @@ const TAILNET_DNS_ENABLED = MACHINE_CONFIG.tailnetDns;
 // home-macmini 上跑着 cloudflared，边缘地址是 198.41.192.0/24 和
 // 198.41.200.0/24。脚本里有 DOMAIN-KEYWORD,cloudflare 走代理的规则，
 // 机场节点一挂隧道就整体掉线，所以这台机器上把 CF 边缘和
-// argotunnel/cftunnel 强制直连，隧道不再依赖代理。
+// argotunnel/cftunnel 强制直连，并同步排除 fake-ip 与 TUN 路由接管。
 // ------------------------------------------------------------
 const CF_TUNNEL_DIRECT = MACHINE_CONFIG.cfTunnelDirect;
+const CF_TUNNEL_EDGE_CIDRS = ['198.41.192.0/24', '198.41.200.0/24'];
+const CF_TUNNEL_DOMAINS = ['argotunnel.com', 'cftunnel.com'];
+const CF_TUNNEL_DNS_PATTERNS = CF_TUNNEL_DOMAINS.flatMap(d => [`+.${d}`, `*.${d}`, d]);
 
 // 国外 DNS 用 Google + Quad9 的 DoH(IP 直连免 bootstrap):
 // 不用 Cloudflare 1.1.1.1 —— 其递归解析出口固定在日本 POP,who.1ms.dog 会报"解析器在日本,IP 在新加坡"
@@ -300,6 +309,22 @@ const CF_TUNNEL_DIRECT = MACHINE_CONFIG.cfTunnelDirect;
 const DNS_EGRESS_GROUP = '🛰️ DNS 出口';
 const FOREIGN_DNS = [`https://8.8.8.8/dns-query#${DNS_EGRESS_GROUP}`, `https://9.9.9.9/dns-query#${DNS_EGRESS_GROUP}`];
 const CN_DNS = ['223.5.5.5', '119.29.29.29'];
+
+// 166.tt 及导航轮询跳转域 / mm555 盘口域 / pc2868 开奖源直连（规则与 DNS 过滤共用）
+const PC28_DIRECT_ROOT_DOMAINS = [
+    'pc2868.com', 'mm555.co', 'cc555.co', 'cdn-solutions.co',
+    '166.tt', '166i8.com', '166kai.com', 'le66.me',
+    '1661c.com', '166b9.com', '166c2.com', '166d3.com',
+    '166m1.com', '166p7.com', '166s5.com',
+    '166yaa.com', '166ybb.com', '166ycc.com'
+];
+const PC28_DIRECT_DNS_PATTERNS = PC28_DIRECT_ROOT_DOMAINS.map(d => `+.${d}`);
+
+function appendUnique(list, entries) {
+    for (const entry of entries) {
+        if (!list.includes(entry)) list.push(entry);
+    }
+}
 
 const dnsConfig = {
     enable: true,
@@ -329,7 +354,8 @@ const dnsConfig = {
         'stun.*.*',
         'stun.*.*.*',
         '+.qq.com',
-        '+.wechat.com'
+        '+.wechat.com',
+        ...PC28_DIRECT_DNS_PATTERNS
     ],
     // 默认 DNS：bootstrap，仅用纯 IP，解析 nameserver 里的域名形式服务器
     'default-nameserver': CN_DNS,
@@ -349,7 +375,8 @@ const dnsConfig = {
         'geosite:geolocation-!cn': FOREIGN_DNS,
         '+.ip-api.com': FOREIGN_DNS,
         '+.controld.com': FOREIGN_DNS,
-        '+.1ms.dog': FOREIGN_DNS
+        '+.1ms.dog': FOREIGN_DNS,
+        ...Object.fromEntries(PC28_DIRECT_DNS_PATTERNS.map(d => [d, CN_DNS]))
     },
     // fallback 触发条件：国外 DNS 返回国内 IP 时判定为污染，改用 fallback 结果
     'fallback-filter': {
@@ -443,7 +470,9 @@ function main(config) {
             proxies: ['♻️ 自动选择', ...regionGroupNames, '🚀 手动切换', 'DIRECT', '自定义代理']
         },
         { name: '🚀 手动切换', type: 'select', proxies: allProxies, use: [CUSTOM_PROVIDER] },
-        speedGroup('♻️ 自动选择', testableProxies, 50),
+        MACHINE_CONFIG.autoSelectUrlTest
+            ? { name: '♻️ 自动选择', type: 'url-test', proxies: testableProxies, ...URL_TEST, tolerance: 50 }
+            : speedGroup('♻️ 自动选择', testableProxies, 50),
         {
             name: '📲 电报消息',
             type: 'select',
@@ -498,7 +527,13 @@ function main(config) {
         },
         { name: '🎥 奈飞节点', type: 'select', proxies: nfProxies.length > 0 ? nfProxies : ['DIRECT'] },
         // Bettbox 会优先使用代理组的 url 做节点测速；家宽出口对 Apple 探测地址不稳定，使用通用 204 地址避免误报 Timeout。
-        { name: '自定义代理', type: 'select', url: URL_TEST.url, use: [CUSTOM_PROVIDER] },
+        {
+            name: '自定义代理',
+            type: 'select',
+            url: URL_TEST.url,
+            ...(MACHINE_CONFIG.customProxyFallback ? { proxies: ['♻️ 自动选择'] } : {}),
+            use: [CUSTOM_PROVIDER]
+        },
         // DNS 专用出口：优先自建节点组；provider 为空(切订阅后未带过来)时自动回退到节点选择。
         // 健康检查必须用 HTTPS 国外地址：空 provider 时「自定义代理」会退化为 COMPATIBLE(直连)，
         // 用 HTTP 204 探测会被直连蒙混过关，导致 DoH 仍走直连超时。
@@ -516,12 +551,15 @@ function main(config) {
     config['rule-providers'] = ruleProviders;
     config['rules'] = buildRules();
     if (DNS_OVERRIDE) {
-        config.dns = dnsConfig;
+        config.dns = JSON.parse(JSON.stringify(dnsConfig));
     }
-    // 先定 fake-ip 模式，applyTailnetDnsPolicy 才能把 tailnet 域名补进 fake-ip-filter
+    // 先定 fake-ip 模式，后续 Tailscale / CF Tunnel 才能把对应域名补进 fake-ip-filter
     applyAppleDnsFix(config);
     if (TAILNET_DNS_ENABLED) {
         applyTailnetDnsPolicy(config);
+    }
+    if (CF_TUNNEL_DIRECT) {
+        applyCfTunnelDirectPolicy(config);
     }
     if (SNIFFER_OVERRIDE) {
         config.sniffer = snifferConfig;
@@ -553,9 +591,7 @@ function applyTailnetDnsPolicy(config) {
     //    Tailscale 的接口地址解析会失败。
     if (dns['enhanced-mode'] === 'fake-ip') {
         const filter = dns['fake-ip-filter'] || (dns['fake-ip-filter'] = []);
-        for (const entry of [policyKey, `*.${TAILNET_DOMAIN}`, TAILNET_DOMAIN]) {
-            if (!filter.includes(entry)) filter.push(entry);
-        }
+        appendUnique(filter, [policyKey, `*.${TAILNET_DOMAIN}`, TAILNET_DOMAIN]);
     }
 
     // 3. 代理服务器的 tailnet 域名也定向解析；不要把 Tailscale DNS 加入通用
@@ -586,14 +622,38 @@ function applyAppleDnsFix(config) {
     // fake-ip 下这些域名必须拿真实 IP（时间同步/连通性探测/局域网等），
     // 订阅里已有的过滤表保留，只补几条常见的。
     const filter = dns['fake-ip-filter'] || (dns['fake-ip-filter'] = []);
-    for (const entry of [
+    appendUnique(filter, [
         '*.lan', '*.local', '*.localhost', '*.home.arpa',
         '+.msftconnecttest.com', '+.msftncsi.com', 'dns.msftncsi.com',
         'time.*.com', 'time.*.apple.com', '+.pool.ntp.org',
-        'stun.*.*', 'stun.*.*.*'
-    ]) {
-        if (!filter.includes(entry)) filter.push(entry);
+        'stun.*.*', 'stun.*.*.*',
+        ...PC28_DIRECT_DNS_PATTERNS
+    ]);
+}
+
+// ------------------------------------------------------------
+// Cloudflare Tunnel 边缘直连与 TUN 绕行
+// 1. fake-ip 下排除 argotunnel.com / cftunnel.com，避免边缘发现拿到 198.18.x.x 假 IP；
+// 2. DNS 策略固定走国内 CN_DNS，拿到真实就近/可用的 198.41.* 边缘地址；
+// 3. 在 tun.route-exclude-address 中排除边缘网段，令系统路由直出物理网卡而不经 TUN。
+// ------------------------------------------------------------
+function applyCfTunnelDirectPolicy(config) {
+    const dns = config.dns || (config.dns = {});
+    dns['nameserver-policy'] = {
+        ...(dns['nameserver-policy'] || {}),
+        ...Object.fromEntries(CF_TUNNEL_DOMAINS.flatMap(d => [[`+.${d}`, CN_DNS], [d, CN_DNS]]))
+    };
+    if (dns['enhanced-mode'] === 'fake-ip') {
+        const filter = dns['fake-ip-filter'] || (dns['fake-ip-filter'] = []);
+        appendUnique(filter, CF_TUNNEL_DNS_PATTERNS);
     }
+
+    const tun = config.tun || (config.tun = {});
+    const existingExcludes = Array.isArray(tun['route-exclude-address'])
+        ? [...tun['route-exclude-address']]
+        : [];
+    appendUnique(existingExcludes, CF_TUNNEL_EDGE_CIDRS);
+    tun['route-exclude-address'] = existingExcludes;
 }
 
 // ------------------------------------------------------------
@@ -672,22 +732,8 @@ function buildRules() {
         'DOMAIN-SUFFIX,speedtest.net,🎯 全球直连',
         'DOMAIN-SUFFIX,nguaduot.cn,🎯 全球直连',
         // 166.tt 及导航轮询跳转域 / mm555 盘口域 / pc2868 开奖源直连
-        'DOMAIN-SUFFIX,pc2868.com,DIRECT',
-        'DOMAIN-SUFFIX,166.tt,DIRECT',
-        'DOMAIN-SUFFIX,mm555.co,DIRECT',
-        'DOMAIN-SUFFIX,cc555.co,DIRECT',
-        'DOMAIN-SUFFIX,166i8.com,DIRECT',
+        ...PC28_DIRECT_ROOT_DOMAINS.map(d => `DOMAIN-SUFFIX,${d},DIRECT`),
         'DOMAIN-KEYWORD,166dh,DIRECT',
-        'DOMAIN-SUFFIX,1661c.com,DIRECT',
-        'DOMAIN-SUFFIX,166b9.com,DIRECT',
-        'DOMAIN-SUFFIX,166c2.com,DIRECT',
-        'DOMAIN-SUFFIX,166d3.com,DIRECT',
-        'DOMAIN-SUFFIX,166m1.com,DIRECT',
-        'DOMAIN-SUFFIX,166p7.com,DIRECT',
-        'DOMAIN-SUFFIX,166s5.com,DIRECT',
-        'DOMAIN-SUFFIX,166yaa.com,DIRECT',
-        'DOMAIN-SUFFIX,166ybb.com,DIRECT',
-        'DOMAIN-SUFFIX,166ycc.com,DIRECT',
         // ===== 远程软件统一分组（进程识别，Windows .exe / macOS 进程名） =====
         // 网易 UU远程（macOS 进程 + Windows .exe）
         'PROCESS-NAME,UURemote,🖥️ 远程直连',
@@ -850,10 +896,8 @@ function buildRules() {
     // Cloudflare Tunnel 边缘直连：必须排在 DOMAIN-KEYWORD,cloudflare 之前
     if (CF_TUNNEL_DIRECT) {
         rules.unshift(
-            'IP-CIDR,198.41.192.0/24,DIRECT,no-resolve',
-            'IP-CIDR,198.41.200.0/24,DIRECT,no-resolve',
-            'DOMAIN-SUFFIX,argotunnel.com,DIRECT',
-            'DOMAIN-SUFFIX,cftunnel.com,DIRECT'
+            ...CF_TUNNEL_EDGE_CIDRS.map(cidr => `IP-CIDR,${cidr},DIRECT,no-resolve`),
+            ...CF_TUNNEL_DOMAINS.map(d => `DOMAIN-SUFFIX,${d},DIRECT`)
         );
     }
 
